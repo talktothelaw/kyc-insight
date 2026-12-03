@@ -43,10 +43,11 @@ pod 'KYCWidget',
     :branch => 'main'
 ```
 
-Update with `pod update KYCWidget`. The pod is not published to CocoaPods
-Trunk — `pod 'KYCWidget', '~> 0.5'` will not resolve.
+Update with `pod update KYCWidget`. CocoaPods Trunk has been read-only since
+2 December 2026 and stops at 1.0.4, so newer releases come only from the `:git`
+source above.
 
-Minimum iOS: **14.0**.
+Minimum iOS: **15.0**.
 
 ---
 
