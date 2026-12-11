@@ -14,7 +14,7 @@ final class FileUploadAPI {
     init(client: GraphQLClient) { self.client = client }
 
     enum FileEnum: String, Sendable {
-        case pdf, doc, jpeg, png, jpg, msword
+        case pdf, doc, jpeg, png, jpg, msword, mp4
     }
 
     struct UploadResult {
@@ -51,9 +51,10 @@ final class FileUploadAPI {
         mimeType: String?,
         processToken: String,
         kycType: String,
-        fieldName: String? = nil
+        fieldName: String? = nil,
+        fileType: FileEnum? = nil
     ) async throws -> UploadResult {
-        guard let detected = Self.detect(mime: mimeType, name: fileName) else {
+        guard let detected = fileType ?? Self.detect(mime: mimeType, name: fileName) else {
             throw GraphQLClientError.server(message: "Unsupported file type for \(fileName).", code: "UNSUPPORTED_TYPE")
         }
 
@@ -73,7 +74,7 @@ final class FileUploadAPI {
         )
 
         // Step 2 — POST raw bytes; the route returns the S3 object key.
-        let s3Key = try await postBytes(data: data, fileName: fileName, fileId: fileId)
+        let s3Key = try await postBytes(data: data, fileName: fileName, mimeType: mimeType, fileId: fileId)
 
         // Step 3 — mark upload complete. `key` must be the S3 key from step 2 (not
         // the fileId), and `fieldName` must match step 1 — the backend looks the row
@@ -102,7 +103,7 @@ final class FileUploadAPI {
     /// Two-line multipart upload to `{apiBaseUrl}/file/upload/{fileId}`.
     /// Same `x-public-key` header as the GraphQL endpoint — backend's
     /// `fileUploadV2/fileRoute.ts` validates it.
-    private func postBytes(data: Data, fileName: String, fileId: String) async throws -> String {
+    private func postBytes(data: Data, fileName: String, mimeType: String?, fileId: String) async throws -> String {
         let url = client.apiBaseURL.appendingPathComponent("file/upload/\(fileId)")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -113,7 +114,8 @@ final class FileUploadAPI {
         let line: (String) -> Void = { body.append(($0 + "\r\n").data(using: .utf8)!) }
         line("--\(boundary)")
         line("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"")
-        line("Content-Type: application/octet-stream")
+        let contentType = mimeType.flatMap { $0.isEmpty ? nil : $0 } ?? "application/octet-stream"
+        line("Content-Type: \(contentType)")
         line("")
         body.append(data)
         line("")

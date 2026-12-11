@@ -6,7 +6,7 @@ import UIKit
 ///   • Configuring back-camera or front-camera input.
 ///   • Switching between the two without recreating the session.
 ///   • Capturing a still photo via `AVCapturePhotoOutput`.
-///   • Recording a short liveness video via `AVCaptureMovieFileOutput`.
+///   • Recording a short video with sound via `AVCaptureMovieFileOutput`.
 ///
 /// Lives on a dedicated session queue so configuration changes don't
 /// block the main thread. Preview is rendered by ``CameraPreviewView``.
@@ -25,6 +25,7 @@ final class CameraSession: NSObject {
     private var currentInput: AVCaptureDeviceInput?
 
     private var photoCompletion: ((Result<Data, Error>) -> Void)?
+    private var videoStarted: (() -> Void)?
     private var videoCompletion: ((Result<URL, Error>) -> Void)?
 
     // MARK: - Configure
@@ -35,7 +36,7 @@ final class CameraSession: NSObject {
         self.mode = mode
         sessionQueue.async {
             self.session.beginConfiguration()
-            self.session.sessionPreset = mode == .photo ? .photo : .high
+            self.session.sessionPreset = mode == .photo ? .photo : .vga640x480
             // Remove existing inputs and outputs so we can re-add fresh ones.
             for input in self.session.inputs { self.session.removeInput(input) }
             for output in self.session.outputs { self.session.removeOutput(output) }
@@ -70,24 +71,20 @@ final class CameraSession: NSObject {
         }
     }
 
+    static func device(for facing: Facing) -> AVCaptureDevice? {
+        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: facing == .back ? .back : .front)
+    }
+
     private func addInput(facing: Facing) throws {
-        let position: AVCaptureDevice.Position = facing == .back ? .back : .front
-        let discovery = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInWideAngleCamera],
-            mediaType: .video,
-            position: position
-        )
-        guard let device = discovery.devices.first else {
-            throw NSError(domain: "KYCWidget", code: -1, userInfo: [
-                NSLocalizedDescriptionKey: "No camera available for the requested facing.",
-            ])
-        }
+        let unavailable = NSError(domain: "KYCWidget", code: -1, userInfo: [
+            NSLocalizedDescriptionKey: "No camera available for the requested facing.",
+        ])
+        guard let device = Self.device(for: facing) else { throw unavailable }
         let input = try AVCaptureDeviceInput(device: device)
-        if session.canAddInput(input) {
-            session.addInput(input)
-            currentInput = input
-            self.facing = facing
-        }
+        guard session.canAddInput(input) else { throw unavailable }
+        session.addInput(input)
+        currentInput = input
+        self.facing = facing
         // Microphone for video mode.
         if mode == .video, let mic = AVCaptureDevice.default(for: .audio) {
             let micInput = try AVCaptureDeviceInput(device: mic)
@@ -107,13 +104,41 @@ final class CameraSession: NSObject {
         }
     }
 
-    func startRecording(completion: @escaping (Result<URL, Error>) -> Void) {
+    func startRecording(
+        maxSeconds: Int,
+        onStart: @escaping () -> Void,
+        completion: @escaping (Result<URL, Error>) -> Void
+    ) {
         sessionQueue.async {
+            guard self.session.isRunning,
+                  let connection = self.movieOutput.connection(with: .video), connection.isActive else {
+                DispatchQueue.main.async { completion(.failure(AVError(.sessionNotRunning))) }
+                return
+            }
+            if connection.isVideoOrientationSupported { connection.videoOrientation = .portrait }
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = false
+            }
+            if self.movieOutput.availableVideoCodecTypes.contains(.h264) {
+                self.movieOutput.setOutputSettings([
+                    AVVideoCodecKey: AVVideoCodecType.h264,
+                    AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 600_000],
+                ], for: connection)
+            }
+            self.movieOutput.maxRecordedDuration = CMTime(value: CMTimeValue(maxSeconds), timescale: 1)
+            self.videoStarted = onStart
             self.videoCompletion = completion
             let tempURL = FileManager.default.temporaryDirectory
                 .appendingPathComponent("kyc-\(UUID().uuidString).mov")
             self.movieOutput.startRecording(to: tempURL, recordingDelegate: self)
         }
+    }
+
+    static func recordingResult(url: URL, error: Error?) -> Result<URL, Error> {
+        guard let error else { return .success(url) }
+        let finished = (error as NSError).userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool
+        return finished == true ? .success(url) : .failure(error)
     }
 
     func stopRecording() {
@@ -148,15 +173,20 @@ extension CameraSession: AVCapturePhotoCaptureDelegate {
 
 extension CameraSession: AVCaptureFileOutputRecordingDelegate {
     func fileOutput(_ output: AVCaptureFileOutput,
+                    didStartRecordingTo fileURL: URL,
+                    from connections: [AVCaptureConnection]) {
+        DispatchQueue.main.async { self.videoStarted?() }
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput,
                     didFinishRecordingTo outputFileURL: URL,
                     from connections: [AVCaptureConnection],
                     error: Error?) {
         DispatchQueue.main.async {
-            if let error {
-                self.videoCompletion?(.failure(error))
-            } else {
-                self.videoCompletion?(.success(outputFileURL))
-            }
+            let result = Self.recordingResult(url: outputFileURL, error: error)
+            if case .failure = result { try? FileManager.default.removeItem(at: outputFileURL) }
+            self.videoCompletion?(result)
+            self.videoStarted = nil
             self.videoCompletion = nil
         }
     }

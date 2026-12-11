@@ -37,6 +37,7 @@ struct RawField: Decodable {
     var allowDelete: Bool? = nil
     var allowDuplicate: Bool? = nil
     var allowReorder: Bool? = nil
+    var description: String? = nil
     /// Server-stamped: does the customer's existing data satisfy this
     /// specific field? Computed by
     /// `kyc-backend/src/helpers/fieldSupplyResolver.ts:stampAlreadySuppliedOnLevel`
@@ -53,7 +54,8 @@ struct RawField: Decodable {
             options: options, required: newRequired ?? required, itemFields: itemFields,
             minRows: minRows, maxRows: maxRows, defaultRows: defaultRows,
             allowAdd: allowAdd, allowDelete: allowDelete, allowDuplicate: allowDuplicate,
-            allowReorder: allowReorder, alreadySupplied: alreadySupplied
+            allowReorder: allowReorder, description: description,
+            alreadySupplied: alreadySupplied
         )
     }
 }

@@ -26,6 +26,7 @@ struct FieldRenderer: View {
 
         case .file:     FileFieldView(field: field, session: session)
         case .image:    CameraFieldView(field: field, session: session, preferFrontCamera: false)
+        case .video:    VideoFieldView(field: field, session: session)
         case .liveness: LivenessFieldView(field: field, session: session)
 
         // NIN / DL / Passport / CAC use the V2 initConsent mutation with

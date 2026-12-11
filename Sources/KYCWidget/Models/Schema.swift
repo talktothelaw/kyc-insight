@@ -7,7 +7,7 @@ import Foundation
 public enum FieldKind: String, Sendable, Codable {
     case text, email, number, date, datetime, time
     case url, password
-    case select, checkbox, radio, file, image
+    case select, checkbox, radio, file, image, video
     case sysSelect, bvn, ninConsent
     case driversLicenseConsent, passportConsent, cacConsent
     case cacBusinessLookup
@@ -77,6 +77,7 @@ public struct WidgetField: Identifiable, Sendable, Codable {
     /// and the user doesn't need to fill it again. nil when the
     /// backend didn't stamp.
     public let alreadySupplied: Bool?
+    public let description: String?
 
     public init(
         id: String,
@@ -95,7 +96,8 @@ public struct WidgetField: Identifiable, Sendable, Codable {
         allowDelete: Bool? = nil,
         allowDuplicate: Bool? = nil,
         allowReorder: Bool? = nil,
-        alreadySupplied: Bool? = nil
+        alreadySupplied: Bool? = nil,
+        description: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -114,6 +116,7 @@ public struct WidgetField: Identifiable, Sendable, Codable {
         self.allowDuplicate = allowDuplicate
         self.allowReorder = allowReorder
         self.alreadySupplied = alreadySupplied
+        self.description = description
     }
 
     /// Returns a copy with a new `id` — used to render a dynamicCollection
@@ -124,7 +127,8 @@ public struct WidgetField: Identifiable, Sendable, Codable {
             options: options, kycType: kycType, sysSelectOptions: sysSelectOptions,
             itemFields: itemFields, minRows: minRows, maxRows: maxRows, defaultRows: defaultRows,
             allowAdd: allowAdd, allowDelete: allowDelete, allowDuplicate: allowDuplicate,
-            allowReorder: allowReorder, alreadySupplied: alreadySupplied
+            allowReorder: allowReorder, alreadySupplied: alreadySupplied,
+            description: description
         )
     }
 }
