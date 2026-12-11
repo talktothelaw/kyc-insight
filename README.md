@@ -6,14 +6,10 @@ Drop-in iOS SDK for KYC Insight identity verification. Configure it with your me
 
 ## Install
 
-The SDK is released from the `main` branch — there are no version tags.
-Point your dependency at the branch once and you pick up every release with a
-normal package update.
-
-### Swift Package Manager
+Install with Swift Package Manager. Every release is a version tag.
 
 In Xcode: **File → Add Package Dependencies…**, paste the URL, then set
-**Dependency Rule → Branch → `main`**.
+**Dependency Rule → Up to Next Major Version → `1.0.6`**.
 
 ```
 https://github.com/talktothelaw/kyc-insight.git
@@ -23,7 +19,7 @@ Or in your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/talktothelaw/kyc-insight.git", branch: "main"),
+    .package(url: "https://github.com/talktothelaw/kyc-insight.git", from: "1.0.6"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
@@ -35,17 +31,8 @@ targets: [
 Update to the latest with `swift package update` (or **File → Packages →
 Update to Latest Package Versions** in Xcode).
 
-### CocoaPods
-
-```ruby
-pod 'KYCWidget',
-    :git => 'https://github.com/talktothelaw/kyc-insight.git',
-    :branch => 'main'
-```
-
-Update with `pod update KYCWidget`. CocoaPods Trunk has been read-only since
-2 December 2026 and stops at 1.0.4, so newer releases come only from the `:git`
-source above.
+CocoaPods is no longer supported. If your Podfile has `KYCWidget`, remove that
+line, run `pod install`, then add the package as above.
 
 Minimum iOS: **15.0**.
 

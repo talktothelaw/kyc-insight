@@ -1,55 +1,44 @@
-# Releasing — iOS
+# Releasing (iOS)
 
-There is no release process. **Merging to `main` is the release.**
+The SDK is released through Swift Package Manager only. **A release is a version
+tag.** CocoaPods is no longer used.
 
+## Cut a release
+
+1. Set `s.version` in `KYCWidget.podspec` to the new version. Nothing installs
+   from that file any more, but the pre-push hook compares it with the tag.
+2. Commit on `main`, tag that commit with the same number, and push both:
+
+```bash
+git tag -a 1.0.6 -m 1.0.6
+git push origin main 1.0.6
 ```
-merge to main
-      ↓
-GitLab CI: validate   (swift build + swift test)
-      ↓
-GitLab CI: mirror     (push main to the GitHub repo consumers resolve from)
-      ↓
-consumers: swift package update  /  pod update KYCWidget
-```
 
-No tags, no version bump, no `pod trunk push`, nothing to run by hand.
+GitLab CI then copies `main` and the tag to the GitHub repository that apps
+install from.
 
-## What consumers depend on
+## What apps depend on
 
 ```swift
-.package(url: "https://github.com/talktothelaw/kyc-insight.git", branch: "main")
+.package(url: "https://github.com/talktothelaw/kyc-insight.git", from: "1.0.6")
 ```
 
-```ruby
-pod 'KYCWidget',
-    :git => 'https://github.com/talktothelaw/kyc-insight.git',
-    :branch => 'main'
-```
+The React Native SDK pins one exact tag, so it needs a tag before it can use a
+new iOS version.
 
 ## Consequences worth knowing
 
-**Main is live.** Anything merged reaches consumers on their next update, with
-no version for them to hold back on. `validate` runs `swift build` and
-`swift test` before the mirror job, so a red build is never mirrored — but it
-only protects what the tests cover.
+**`main` is live too.** An app that follows the `main` branch gets every merge on
+its next update, before any tag.
 
-**`validate` needs a macOS runner** tagged `macos`. Without one the job never
-runs and the mirror is ungated, which removes the only thing standing between
-a broken commit and every consumer app. Set `SKIP_IOS_VALIDATE=true` to
-deliberately bypass it; leaving it permanently skipped defeats the design.
+**A tag is permanent.** Apps lock to the commit behind it, so never move or reuse
+one. Fix a bad release with a higher version.
 
-**Rolling back means merging a revert.** There is no earlier tag for a
-consumer to pin to. If you need a version someone can hold, cut a tag by hand
-— SPM and CocoaPods both still resolve tags, and the mirror still pushes them.
+**CI does not build or test iOS.** The `validate` job needs a macOS runner and is
+off until `IOS_VALIDATE_ENABLED=true` is set, so run the tests before tagging.
 
-**`s.version` in `KYCWidget.podspec` is informational.** Nothing resolves
-against it. Bump it only to mark a new release line, matching `releaseLine`
-in the Android SDK's `sdk/build.gradle.kts`.
-
-## Verifying a release landed
+## Verify a release
 
 ```bash
-git ls-remote https://github.com/talktothelaw/kyc-insight.git refs/heads/main
+git ls-remote --tags https://github.com/talktothelaw/kyc-insight.git
 ```
-
-The SHA should match what you merged. Consumers get it on their next update.
