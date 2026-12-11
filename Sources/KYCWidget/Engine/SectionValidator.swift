@@ -22,7 +22,7 @@ enum SectionValidator {
             }
             return nil
 
-        case .file, .image:
+        case .file, .image, .video:
             // Satisfied only when the upload pipeline has stored a
             // `fileId`. A picked-but-unuploaded file (legacy shape with
             // `{name, size}` and no fileId) is treated as empty.

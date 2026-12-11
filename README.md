@@ -64,6 +64,8 @@ Add these to your app's `Info.plist`. iOS will deny access without them and the 
 <string>Used to upload identity documents from your photo library.</string>
 ```
 
+`NSMicrophoneUsageDescription` is also needed for video fields, which record sound.
+
 Customize the strings — they appear verbatim in the OS prompts your user sees.
 
 ---

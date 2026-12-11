@@ -106,7 +106,7 @@ enum BuildSubmission {
                 for (name, value) in livenessWireEntries(name: field.name, value: raw) {
                     items.append(.init(field: name, value: value))
                 }
-            case .file, .image:
+            case .file, .image, .video:
                 // FileFieldValue stores `fileId` after upload. Pre-upload
                 // the field is empty — emit '' so validation flags it as
                 // missing. NOTE: NO `type` key — the backend's kycPayload

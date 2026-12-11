@@ -131,6 +131,7 @@ enum SchemaNormalizer {
         case "radio":    return .radio
         case "checkbox": return .checkbox
         case "image":    return .image
+        case "video":    return .video
         case "url":      return .url
         case "dynamicCollection":                 return .dynamicCollection
         case "__nin_consent_step__":              return .ninConsent
@@ -173,7 +174,7 @@ enum SchemaNormalizer {
 
         // File / liveness fields need their parent provider's kycType so the
         // upload mutation knows which slot to target.
-        let kycType: String? = (kind == .file || kind == .liveness) ? provider.type : nil
+        let kycType: String? = (kind == .file || kind == .video || kind == .liveness) ? provider.type : nil
 
         // Dynamic Collection: normalize child fields with the SAME pipeline (so
         // each gets its proper kind / label / options), one level deep. Children
@@ -209,7 +210,8 @@ enum SchemaNormalizer {
             allowDelete: isCollection ? (raw.allowDelete != false) : nil,
             allowDuplicate: isCollection ? (raw.allowDuplicate != false) : nil,
             allowReorder: isCollection ? (raw.allowReorder != false) : nil,
-            alreadySupplied: raw.alreadySupplied
+            alreadySupplied: raw.alreadySupplied,
+            description: raw.description
         )
     }
 
@@ -377,7 +379,7 @@ enum SchemaNormalizer {
             guard let field = byName[entry.field] else { continue }
             // Skip file/liveness — stored S3 key doesn't restore cleanly,
             // safer to make the user re-pick.
-            if entry.type == "file" || field.kind == .file || field.kind == .liveness {
+            if entry.type == "file" || field.kind == .file || field.kind == .video || field.kind == .liveness {
                 continue
             }
             // Skip location — values are server-keyed by ObjectId, can't

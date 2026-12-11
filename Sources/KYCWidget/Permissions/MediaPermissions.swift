@@ -36,7 +36,15 @@ public enum MediaPermissions {
         }
     }
 
-    public static func requestMicrophone(_ completion: @escaping (Bool) -> Void) {
+    static func declaresMicrophoneUse(in bundle: Bundle) -> Bool {
+        (bundle.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") as? String)?.isEmpty == false
+    }
+
+    public static func requestMicrophone(in bundle: Bundle = .main, _ completion: @escaping (Bool) -> Void) {
+        guard declaresMicrophoneUse(in: bundle) else {
+            DispatchQueue.main.async { completion(false) }
+            return
+        }
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             DispatchQueue.main.async { completion(granted) }
         }
